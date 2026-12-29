@@ -1,7 +1,7 @@
 import AppIntents
 
 enum Rubrique: String, AppEnum {
-    case scan = "outils:scanner", repas = "outils:repas", menus = "outils:menus", suivi = "outils:suivi", agenda = "agenda", rappels = "outils:rappels", courses = "outils:listes", programme = "programme", cbem = "cbem", revisions = "revisions"
+    case scan = "scanner", repas = "outils:repas", menus = "outils:menus", suivi = "outils:suivi", agenda = "agenda", rappels = "outils:rappels", courses = "outils:listes", programme = "programme", cbem = "cbem", revisions = "revisions"
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Rubrique"
     static let caseDisplayRepresentations: [Rubrique: DisplayRepresentation] = [.scan: "Scanner un produit", .repas: "Mes repas", .menus: "Mes menus", .suivi: "Mon suivi", .agenda: "Mon agenda", .rappels: "Mes rappels", .courses: "Mes courses", .programme: "Mon programme", .cbem: "CBEM", .revisions: "Révisions"]
 }
