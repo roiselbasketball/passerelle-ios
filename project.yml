@@ -1,0 +1,27 @@
+name: Passerelle
+options: { bundleIdPrefix: fr.lecuyer, deploymentTarget: { iOS: "26.0" }, createIntermediateGroups: true }
+settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1", CODE_SIGN_ENTITLEMENTS: Passerelle/Passerelle.entitlements } }
+targets:
+  Passerelle:
+    type: application
+    platform: iOS
+    sources: [Passerelle]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.lecuyer.passerelle, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: Passerelle/Info.plist
+      properties:
+        CFBundleDisplayName: Passerelle
+        CFBundleDevelopmentRegion: fr
+        UILaunchScreen: { UIColorName: Fond }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [audio]
+        CFBundleURLTypes: [{ CFBundleURLName: passerelle, CFBundleURLSchemes: [passerelle] }]
+        NSMicrophoneUsageDescription: "Pour te parler et t'écouter."
+        NSCameraUsageDescription: "Pour photographier tes repas et scanner tes produits."
+        NSHealthShareUsageDescription: "Pour lire tes pas et ton poids."
+        NSAlarmKitUsageDescription: "Pour régler tes réveils quand tu le demandes."
+        NSPhotoLibraryUsageDescription: "Pour choisir une photo."
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Passerelle/Passerelle.entitlements
+      properties: { com.apple.developer.healthkit: true }

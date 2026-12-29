@@ -1,0 +1,18 @@
+name: Fabriquer
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: brew install xcodegen ldid && xcodegen generate
+      - run: xcodebuild -project Passerelle.xcodeproj -scheme Passerelle -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Ranger dans un IPA non signé, avec la demande d'accès à Santé
+        run: |
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Passerelle.app Payload/
+          ldid -SPasserelle/Passerelle.entitlements Payload/Passerelle.app/Passerelle
+          zip -qry Passerelle.ipa Payload
+      - uses: actions/upload-artifact@v6
+        with: { name: Passerelle, path: Passerelle.ipa }
