@@ -54,7 +54,7 @@ final class Capteur: @unchecked Sendable {
     var evt: ([String: Any]) -> Void = { _ in }
     private var moteur = AVAudioEngine(), lecteur = AVAudioPlayerNode(), cloche = AVAudioPlayerNode(), hz = 0.0
     private var capteur: Capteur?, analyse: SpeechAnalyzer?, flux: AsyncStream<AnalyzerInput>.Continuation?, lecture: Task<Void, Never>?, fermeture: Task<Void, Never>?
-    private var fini = "", provisoire = "", autres: [String] = [], coupe = 0.0, mots: [String] = [], tour = 0, reprises = 0, veilleurs: [NSObjectProtocol] = []
+    private var fini = "", provisoire = "", autres: [String] = [], coupe = 0.0, mots: [String] = [], tour = 0, reprises = 0, repris = Date.distantPast, veilleurs: [NSObjectProtocol] = []
     private(set) var actif = false
     private let langue = Locale(identifier: "fr_FR")
 
@@ -83,7 +83,7 @@ final class Capteur: @unchecked Sendable {
         // annulation d'écho ; si l'appareil la refuse, on écoute quand même
         try? moteur.inputNode.setVoiceProcessingEnabled(true)
         moteur.attach(lecteur); moteur.attach(cloche); moteur.connect(cloche, to: moteur.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)); brancher(44100)
-        moteur.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { b, _ in k.recevoir(b) }
+        moteur.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { @Sendable b, _ in k.recevoir(b) }
         moteur.prepare(); try moteur.start()
     }
     private func brancher(_ h: Double) { guard h != hz else { return }; if hz > 0 { moteur.disconnectNodeOutput(lecteur) }; hz = h; moteur.connect(lecteur, to: moteur.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: h, channels: 1)) }
@@ -178,7 +178,7 @@ final class Capteur: @unchecked Sendable {
     }
     /// casque branché, appel terminé, erreur : on rouvre tout seul, trois fois au plus
     private func relancer(_ pourquoi: String) {
-        guard actif else { return }; let m = mots, n = reprises + 1; guard n <= 3 else { arreter(); evt(["k": "perdu", "t": pourquoi]); return }
+        guard actif else { return }; let m = mots, n = Date().timeIntervalSince(repris) > 60 ? 1 : reprises + 1; repris = Date(); guard n <= 3 else { arreter(); evt(["k": "perdu", "t": pourquoi]); return }
         arreter()
         Task { try? await Task.sleep(for: .milliseconds(350)); do { mots = m; try await ouvrir(); actif = true; reprises = n; surveiller(); evt(["k": "repris", "t": pourquoi]) } catch { evt(["k": "perdu", "t": error.localizedDescription]) } }
     }

@@ -11,6 +11,8 @@ targets:
       path: Passerelle/Info.plist
       properties:
         CFBundleDisplayName: Passerelle
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: fr
         UILaunchScreen: { UIColorName: Fond }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

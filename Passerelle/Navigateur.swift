@@ -96,8 +96,8 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     }
 
     // MARK: notifications
-    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
-    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if await Notifs.repondre(r) { return }; let v = r.notification.request.content.userInfo["v"] as? String ?? ""; await MainActor.run { aller(v) } }
+    @MainActor func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
+    @MainActor func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if await Notifs.repondre(r) { return }; let v = r.notification.request.content.userInfo["v"] as? String ?? ""; await MainActor.run { aller(v) } }
 
     // MARK: page
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
