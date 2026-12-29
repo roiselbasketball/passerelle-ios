@@ -1,12 +1,16 @@
 name: Fabriquer
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
+    inputs: { machine: { default: macos-26 } }
 permissions: { contents: write }
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: ${{ inputs.machine || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+      - run: ls -d /Applications/Xcode_26*.app | sort -V | tail -1 | xargs -I{} sudo xcode-select -s {} && xcodebuild -version
       - run: brew install xcodegen ldid && xcodegen generate
       - run: xcodebuild -project Passerelle.xcodeproj -scheme Passerelle -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Ranger dans un IPA non signé, avec la demande d'accès à Santé
