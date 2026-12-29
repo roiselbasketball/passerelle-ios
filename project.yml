@@ -1,6 +1,6 @@
 name: Passerelle
 options: { bundleIdPrefix: fr.lecuyer, deploymentTarget: { iOS: "26.0" }, createIntermediateGroups: true }
-settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "2.0", CURRENT_PROJECT_VERSION: "2", TARGETED_DEVICE_FAMILY: "1", CODE_SIGN_ENTITLEMENTS: Passerelle/Passerelle.entitlements } }
+settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "3.0", CURRENT_PROJECT_VERSION: "3", TARGETED_DEVICE_FAMILY: "1", CODE_SIGN_ENTITLEMENTS: Passerelle/Passerelle.entitlements } }
 targets:
   Passerelle:
     type: application
@@ -17,6 +17,7 @@ targets:
         UIBackgroundModes: [audio]
         CFBundleURLTypes: [{ CFBundleURLName: passerelle, CFBundleURLSchemes: [passerelle] }]
         NSMicrophoneUsageDescription: "Pour te parler et t'écouter."
+        NSSpeechRecognitionUsageDescription: "Pour comprendre ce que tu dis, sur l'iPhone."
         NSCameraUsageDescription: "Pour photographier tes repas et scanner tes produits."
         NSHealthShareUsageDescription: "Pour suivre tes pas, ton poids, ton sommeil, ton sport et ton cœur."
         NSHealthUpdateUsageDescription: "Pour ajouter à Santé le poids que tu notes dans Passerelle."

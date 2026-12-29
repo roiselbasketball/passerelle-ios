@@ -36,7 +36,7 @@ enum Connexions {
     }
 
     // MARK: agenda
-    /// Les agendas de travail (Exchange) sont signalés, et laissés de côté tant que Maël ne les coche pas.
+    /// Les agendas de travail (Exchange) sont signalés, et laissés de côté tant qu’ils ne sont pas cochés.
     static func agendaLire(inclus: [String]?) throws -> [String: Any] {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw Erreur.texte("Autorise l’agenda pour Passerelle dans Réglages.") }
         let tous = ek.calendars(for: .event), choix = tous.filter { c in inclus?.contains(c.calendarIdentifier) ?? (c.source?.sourceType != .exchange) }
@@ -91,18 +91,6 @@ enum Connexions {
             l.append((exact, ["nom": dit.isEmpty ? c.organizationName : dit, "tels": tels, "mails": c.emailAddresses.map { $0.value as String }]))
         }
         return l.sorted { $0.0 > $1.0 }.prefix(5).map(\.1)
-    }
-
-    // MARK: notifications posées d'avance sur l'iPhone
-    static func notifs(_ l: [[String: Any]]) async throws -> Int {
-        let g = UNUserNotificationCenter.current(); g.removeAllPendingNotificationRequests(); var n = 0
-        for x in l.prefix(60) {
-            guard let t = x["texte"] as? String, let q = x["quand"] as? Double, let id = x["id"] else { continue }
-            let s = q / 1000 - Date().timeIntervalSince1970; guard s > 1 else { continue }
-            let c = UNMutableNotificationContent(); c.title = String(t.prefix(120)); c.body = "Ton rappel."; c.sound = .default; c.interruptionLevel = .active; c.userInfo = ["v": "outils:rappels"]
-            try await g.add(UNNotificationRequest(identifier: "r\(id)", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false))); n += 1
-        }
-        return n
     }
 
     // MARK: position

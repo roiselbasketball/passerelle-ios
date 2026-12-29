@@ -14,11 +14,13 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
-        c.applicationNameForUserAgent = "PasserelleNative/2"
+        c.applicationNameForUserAgent = "PasserelleNative/3"
         vue = WKWebView(frame: .zero, configuration: c)
         super.init()
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "natif")
         UNUserNotificationCenter.current().delegate = self
+        Notifs.categories()
+        Ecoute.ici.evt = { [weak self] d in guard let self, let j = try? JSONSerialization.data(withJSONObject: d), let t = String(data: j, encoding: .utf8) else { return }; self.vue.evaluateJavaScript("window.natifEvt&&natifEvt(\(t))") }
         vue.navigationDelegate = self
         vue.uiDelegate = self
         vue.isOpaque = false
@@ -69,7 +71,17 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
                 case "rappelsLire": replyHandler(try await Connexions.rappelsLire(), nil)
                 case "rappelAjouter": try Connexions.rappelAjouter(texte: texte("texte", 200, "Rappel"), quand: nombre("quand")); replyHandler(true, nil)
                 case "contacts": replyHandler(try Connexions.contacts(texte("nom", 80)), nil)
-                case "notifs": replyHandler(try await Connexions.notifs(d["l"] as? [[String: Any]] ?? []), nil)
+                case "notifs": replyHandler(try await Notifs.poser(d["l"] as? [[String: Any]] ?? []), nil)
+                case "notifsFaites": replyHandler(Notifs.faites(), nil)
+                case "ecouter": try await Ecoute.ici.demarrer(d["mots"] as? [String] ?? []); replyHandler(true, nil)
+                case "ecouterFin": Ecoute.ici.arreter(); replyHandler(true, nil)
+                case "jouer": if let s = d["pcm"] as? String, let o = Data(base64Encoded: s) { await Ecoute.ici.jouer(o, min(48000, max(8000, nombre("hz") ?? 44100))) }; replyHandler(true, nil)
+                case "dire": await Ecoute.ici.dire(texte("texte", 1500), nombre("debit") ?? 1); replyHandler(true, nil)
+                case "taire": Ecoute.ici.taire(); replyHandler(true, nil)
+                case "volume": Ecoute.ici.volume(nombre("v") ?? 1); replyHandler(true, nil)
+                case "bip": Ecoute.ici.bip(min(4000, max(100, nombre("f") ?? 880))); replyHandler(true, nil)
+                case "penseur": replyHandler(Penseur.etat, nil)
+                case "penser": replyHandler(try await Penseur.penser(texte("texte", 1500), texte("consigne", 6000), neuf: d["neuf"] as? Bool ?? false), nil)
                 case "position": replyHandler(try await Connexions.position(), nil)
                 case "lampe": try Connexions.lampe(d["oui"] as? Bool ?? false); replyHandler(true, nil)
                 case "luminosite": UIScreen.main.brightness = max(0.05, min(1, (nombre("v") ?? 50) / 100)); replyHandler(true, nil)
@@ -85,14 +97,14 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
 
     // MARK: notifications
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
-    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { let v = r.notification.request.content.userInfo["v"] as? String ?? ""; await MainActor.run { aller(v) } }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if await Notifs.repondre(r) { return }; let v = r.notification.request.content.userInfo["v"] as? String ?? ""; await MainActor.run { aller(v) } }
 
     // MARK: page
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
-        pret = true
+        pret = true; if Ecoute.ici.actif { Ecoute.ici.arreter() }
         if let v = enAttente { enAttente = nil; vue.evaluateJavaScript("location.hash='v=\(v)'") }
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { pret = false; charger("") }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { Ecoute.ici.arreter(); pret = false; charger("") }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.vue.url == nil { self?.charger("") } }
     }

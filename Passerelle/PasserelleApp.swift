@@ -11,7 +11,7 @@ struct PasserelleApp: App {
                 .background(Color("Fond"))
                 .preferredColorScheme(.dark)
                 .onOpenURL { web.ouvrir($0) }
-                .onChange(of: phase) { _, p in if p == .active { web.revenir() } }
+                .onChange(of: phase) { _, p in if p == .active { web.revenir() } else if p == .background { Ecoute.ici.arreter() } }
         }
     }
 }
