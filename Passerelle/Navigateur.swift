@@ -1,8 +1,10 @@
 import UIKit
+import UserNotifications
 import WebKit
 
-/// La page Passerelle, avec un pont limité vers l'iPhone : réveils et pas. Le pont ne répond qu'à notre adresse.
-final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+/// La page Passerelle, avec un pont limité vers l'iPhone (liste fermée d'actes). Le pont ne répond qu'à notre adresse.
+final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply, UNUserNotificationCenterDelegate {
+    @MainActor static let partage = Navigateur()
     static let hote = "passerelle.mael-ia-80.workers.dev"
     let vue: WKWebView
     private var enAttente: String?
@@ -12,10 +14,11 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
-        c.applicationNameForUserAgent = "PasserelleNative/1"
+        c.applicationNameForUserAgent = "PasserelleNative/2"
         vue = WKWebView(frame: .zero, configuration: c)
         super.init()
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "natif")
+        UNUserNotificationCenter.current().delegate = self
         vue.navigationDelegate = self
         vue.uiDelegate = self
         vue.isOpaque = false
@@ -32,6 +35,9 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     /// passerelle://v/cbem ou https://…/#v=cbem
     func ouvrir(_ u: URL) {
         let brut = u.scheme == "passerelle" ? u.lastPathComponent : (u.fragment ?? "").replacingOccurrences(of: "v=", with: "")
+        aller(brut)
+    }
+    func aller(_ brut: String) {
         guard brut.range(of: "^[a-z]{2,12}(:[a-z]{2,12})?$", options: .regularExpression) != nil else { return }
         if pret { vue.evaluateJavaScript("location.hash='v=\(brut)'") } else { enAttente = brut }
     }
@@ -41,19 +47,45 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
     // MARK: pont
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == Self.hote, let d = m.body as? [String: Any], let acte = d["acte"] as? String else { replyHandler(nil, "refusé"); return }
+        func texte(_ k: String, _ n: Int = 200, _ sinon: String = "") -> String { let v = String((d[k] as? String ?? "").prefix(n)); return v.isEmpty ? sinon : v }
+        func nombre(_ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
         Task { @MainActor in
             do {
                 switch acte {
+                case "etat": replyHandler(await Connexions.etat(), nil)
+                case "autoriser": replyHandler(try await Connexions.autoriser(texte("quoi")), nil)
                 case "reveil":
                     guard let h = d["heure"] as? Int, let mn = d["minute"] as? Int, (0..<24).contains(h), (0..<60).contains(mn) else { throw Erreur.texte("Heure non valable.") }
-                    try await Reveils.poser(heure: h, minute: mn, nom: String((d["nom"] as? String ?? "Réveil").prefix(60)))
-                    replyHandler(true, nil)
+                    try await Reveils.poser(heure: h, minute: mn, nom: texte("nom", 60, "Réveil"), jours: d["jours"] as? [Int] ?? []); replyHandler(true, nil)
+                case "minuteur":
+                    guard let s = nombre("secondes"), (5...86400).contains(s) else { throw Erreur.texte("Durée non valable.") }
+                    try await Reveils.minuteur(secondes: s, nom: texte("nom", 60, "Minuteur")); replyHandler(true, nil)
+                case "reveils": replyHandler(try Reveils.liste(), nil)
+                case "reveilOter": try Reveils.oter(texte("id")); replyHandler(true, nil)
                 case "sante": replyHandler(try await Sante.lire(), nil)
+                case "poids": try await Sante.noterPoids(nombre("v") ?? 0, texte("j", 10)); replyHandler(true, nil)
+                case "agendaLire": replyHandler(try Connexions.agendaLire(inclus: d["inclus"] as? [String]), nil)
+                case "agendaAjouter": replyHandler(try Connexions.agendaAjouter(titre: texte("titre", 200, "Rendez-vous"), debut: nombre("debut") ?? 0, fin: nombre("fin") ?? 0, lieu: texte("lieu")), nil)
+                case "rappelsLire": replyHandler(try await Connexions.rappelsLire(), nil)
+                case "rappelAjouter": try Connexions.rappelAjouter(texte: texte("texte", 200, "Rappel"), quand: nombre("quand")); replyHandler(true, nil)
+                case "contacts": replyHandler(try Connexions.contacts(texte("nom", 80)), nil)
+                case "notifs": replyHandler(try await Connexions.notifs(d["l"] as? [[String: Any]] ?? []), nil)
+                case "position": replyHandler(try await Connexions.position(), nil)
+                case "lampe": try Connexions.lampe(d["oui"] as? Bool ?? false); replyHandler(true, nil)
+                case "luminosite": UIScreen.main.brightness = max(0.05, min(1, (nombre("v") ?? 50) / 100)); replyHandler(true, nil)
+                case "batterie": replyHandler(Connexions.batterie(), nil)
+                case "ouvrir":
+                    guard let u = URL(string: texte("url", 4000)), ["https", "tel", "sms", "mailto", "shortcuts"].contains(u.scheme ?? "") else { throw Erreur.texte("Lien refusé.") }
+                    replyHandler(await UIApplication.shared.open(u), nil)
                 default: throw Erreur.texte("Action inconnue.")
                 }
             } catch { replyHandler(nil, error.localizedDescription) }
         }
     }
+
+    // MARK: notifications
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { let v = r.notification.request.content.userInfo["v"] as? String ?? ""; await MainActor.run { aller(v) } }
 
     // MARK: page
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {

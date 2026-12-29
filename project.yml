@@ -1,6 +1,6 @@
 name: Passerelle
 options: { bundleIdPrefix: fr.lecuyer, deploymentTarget: { iOS: "26.0" }, createIntermediateGroups: true }
-settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1", CODE_SIGN_ENTITLEMENTS: Passerelle/Passerelle.entitlements } }
+settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "2.0", CURRENT_PROJECT_VERSION: "2", TARGETED_DEVICE_FAMILY: "1", CODE_SIGN_ENTITLEMENTS: Passerelle/Passerelle.entitlements } }
 targets:
   Passerelle:
     type: application
@@ -18,7 +18,13 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: passerelle, CFBundleURLSchemes: [passerelle] }]
         NSMicrophoneUsageDescription: "Pour te parler et t'écouter."
         NSCameraUsageDescription: "Pour photographier tes repas et scanner tes produits."
-        NSHealthShareUsageDescription: "Pour lire tes pas et ton poids."
+        NSHealthShareUsageDescription: "Pour suivre tes pas, ton poids, ton sommeil, ton sport et ton cœur."
+        NSHealthUpdateUsageDescription: "Pour ajouter à Santé le poids que tu notes dans Passerelle."
+        NSMotionUsageDescription: "Pour compter tes pas si Santé ne répond pas."
+        NSCalendarsFullAccessUsageDescription: "Pour te dire tes rendez-vous et en ajouter quand tu le demandes."
+        NSRemindersFullAccessUsageDescription: "Pour lire tes rappels et en ajouter quand tu le demandes."
+        NSContactsUsageDescription: "Pour appeler ou écrire à la personne que tu nommes. Tes contacts restent sur l'iPhone."
+        NSLocationWhenInUseUsageDescription: "Pour la météo là où tu es."
         NSAlarmKitUsageDescription: "Pour régler tes réveils quand tu le demandes."
         NSPhotoLibraryUsageDescription: "Pour choisir une photo."
         ITSAppUsesNonExemptEncryption: false

@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct PasserelleApp: App {
-    @StateObject private var web = Navigateur()
+    @StateObject private var web = Navigateur.partage
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
