@@ -1,6 +1,6 @@
 name: Fabriquer
 on: [push, workflow_dispatch]
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   ipa:
     runs-on: macos-26
@@ -14,5 +14,14 @@ jobs:
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Passerelle.app Payload/
           ldid -SPasserelle/Passerelle.entitlements Payload/Passerelle.app/Passerelle
           zip -qry Passerelle.ipa Payload
+      - name: Contrôler
+        run: |
+          plutil -p Payload/Passerelle.app/Info.plist | grep -E "Identifier|MinimumOS|UsageDescription|audio|passerelle"
+          ldid -e Payload/Passerelle.app/Passerelle; file Payload/Passerelle.app/Passerelle; ls -l Passerelle.ipa; ls Payload/Passerelle.app
+      - name: Publier
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view appli >/dev/null 2>&1 || gh release create appli --title "Passerelle" --notes "Appli iPhone personnelle, à installer avec AltStore."
+          gh release upload appli Passerelle.ipa --clobber
       - uses: actions/upload-artifact@v6
         with: { name: Passerelle, path: Passerelle.ipa }
