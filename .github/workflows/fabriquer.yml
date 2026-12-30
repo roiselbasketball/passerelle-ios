@@ -11,7 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: ls -d /Applications/Xcode_26*.app | sort -V | tail -1 | xargs -I{} sudo xcode-select -s {} && xcodebuild -version
-      - run: brew install xcodegen ldid && xcodegen generate
+      - name: Outils prêts à l'emploi
+        run: |
+          mkdir -p "$RUNNER_TEMP/o" && cd "$RUNNER_TEMP/o"
+          curl -fsSL -o x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q x.zip
+          curl -fsSL -o ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_$(uname -m) && chmod +x ldid
+          echo "$RUNNER_TEMP/o/xcodegen/bin" >> "$GITHUB_PATH"; echo "$RUNNER_TEMP/o" >> "$GITHUB_PATH"
+      - run: xcodegen generate
       - run: xcodebuild -project Passerelle.xcodeproj -scheme Passerelle -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Ranger dans un IPA non signé, avec la demande d'accès à Santé
         run: |
