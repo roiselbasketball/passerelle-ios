@@ -14,7 +14,7 @@ final class Navigateur: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
         let c = WKWebViewConfiguration()
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
-        c.applicationNameForUserAgent = "PasserelleNative/3"
+        c.applicationNameForUserAgent = "PasserelleNative/4"
         vue = WKWebView(frame: .zero, configuration: c)
         super.init()
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "natif")
