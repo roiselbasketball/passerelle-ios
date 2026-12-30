@@ -79,12 +79,30 @@ final class Capteur: @unchecked Sendable {
             do { for try await r in t.results { self?.resultat(r) } } catch { if let self, self.tour == moi { self.relancer("\(error.localizedDescription)") } }
         }
         let k = Capteur(f, b) { x in Task { @MainActor in Ecoute.ici.fait(x) } }; capteur = k
+        try monter()
+    }
+    /// le moteur audio seul, sans toucher à la reconnaissance
+    private func monter() throws {
+        guard let k = capteur else { return }
+        if hz > 0 { moteur.inputNode.removeTap(onBus: 0); lecteur.stop(); cloche.stop(); moteur.stop() }
         moteur = AVAudioEngine(); lecteur = AVAudioPlayerNode(); cloche = AVAudioPlayerNode(); hz = 0
-        // annulation d'écho ; si l'appareil la refuse, on écoute quand même
-        try? moteur.inputNode.setVoiceProcessingEnabled(true)
+        // annulation d'écho ; si l'appareil la refuse ou ne la supporte pas, on écoute quand même
+        if !sansEcho { try? moteur.inputNode.setVoiceProcessingEnabled(true) }
         moteur.attach(lecteur); moteur.attach(cloche); moteur.connect(cloche, to: moteur.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)); brancher(44100)
         moteur.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { @Sendable b, _ in k.recevoir(b) }
         moteur.prepare(); try moteur.start()
+    }
+    /// iOS arrête le moteur quand le format du son change, y compris juste après l'ouverture : on le redémarre sur place,
+    /// et s'il s'arrête encore, on se passe de l'annulation d'écho, qui est la cause la plus fréquente
+    private var sansEcho = false, changements: [Date] = [], attenteMoteur: Task<Void, Never>?
+    private func reglerMoteur() {
+        guard actif else { return }; attenteMoteur?.cancel()
+        attenteMoteur = Task {
+            try? await Task.sleep(for: .milliseconds(250)); guard !Task.isCancelled, actif, !moteur.isRunning else { return }
+            changements = changements.filter { Date().timeIntervalSince($0) < 20 } + [Date()]; let n = changements.count
+            if n > 7 { arreter(); evt(["k": "perdu", "t": "moteur audio instable"]); return }
+            do { if n <= 2 { do { try moteur.start(); if moteur.isRunning { return } } catch {} } else if !sansEcho { sansEcho = true; evt(["k": "repris", "t": "sans annulation d’écho"]) }; try monter() } catch { try? await Task.sleep(for: .milliseconds(500)); if actif { relancer(error.localizedDescription) } }
+        }
     }
     private func brancher(_ h: Double) { guard h != hz else { return }; if hz > 0 { moteur.disconnectNodeOutput(lecteur) }; hz = h; moteur.connect(lecteur, to: moteur.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: h, channels: 1)) }
 
@@ -132,7 +150,7 @@ final class Capteur: @unchecked Sendable {
         await sortir(b, h)
     }
     private func sortir(_ b: AVAudioPCMBuffer, _ h: Double) async {
-        guard moteur.isRunning else { return }; brancher(h); parole += 1; let moi = parole; capteur?.parle = true; lecteur.volume = 1; lecteur.play()
+        if !moteur.isRunning { try? moteur.start() }; guard moteur.isRunning else { return }; brancher(h); parole += 1; let moi = parole; capteur?.parle = true; lecteur.volume = 1; lecteur.play()
         await lecteur.scheduleBuffer(b, completionCallbackType: .dataPlayedBack); if moi == parole { capteur?.parle = false }
     }
     private let bouche = AVSpeechSynthesizer()
@@ -160,8 +178,8 @@ final class Capteur: @unchecked Sendable {
 
     // MARK: rester ouvert
     func arreter() {
-        tour += 1; parole += 1; actif = false; fermeture?.cancel(); lecture?.cancel(); lecture = nil; flux?.finish(); flux = nil; for v in veilleurs { NotificationCenter.default.removeObserver(v) }; veilleurs = []
-        if moteur.isRunning { moteur.inputNode.removeTap(onBus: 0); lecteur.stop(); cloche.stop(); moteur.stop() }
+        tour += 1; parole += 1; actif = false; attenteMoteur?.cancel(); fermeture?.cancel(); lecture?.cancel(); lecture = nil; flux?.finish(); flux = nil; for v in veilleurs { NotificationCenter.default.removeObserver(v) }; veilleurs = []
+        if hz > 0 { moteur.inputNode.removeTap(onBus: 0); lecteur.stop(); cloche.stop(); moteur.stop(); hz = 0 }
         capteur = nil; if let a = analyse { analyse = nil; Task { await a.cancelAndFinishNow() } }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -172,7 +190,7 @@ final class Capteur: @unchecked Sendable {
                 let fin = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
                 Task { @MainActor in if fin { Ecoute.ici.relancer("interruption") } }
             },
-            c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in Task { @MainActor in if !Ecoute.ici.moteur.isRunning { Ecoute.ici.relancer("changement de casque") } } },
+            c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in Task { @MainActor in Ecoute.ici.reglerMoteur() } },
             c.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in Task { @MainActor in Ecoute.ici.relancer("son relancé") } },
         ]
     }
